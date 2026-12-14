@@ -108,10 +108,31 @@ export default function Explore() {
               {visible.length} {visible.length === 1 ? 'CLUB' : 'CLUBS'} NEAR YOU
             </Text>
           </BlurView>
+          {/* Run / Lift / All, top right */}
+          <View style={styles.filters}>
+            {(['run', 'lift', 'all'] as const).map((f) => {
+              const on = f === filter;
+              return (
+                <Pressable
+                  key={f}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    if (on) return;
+                    select();
+                    setFilter(f);
+                  }}
+                  style={styles.filter}
+                  hitSlop={6}>
+                  <Text style={[styles.filterText, on && styles.filterOn]}>{f === 'run' ? 'Run' : f === 'lift' ? 'Lift' : 'All'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
 
-      <Pressable accessibilityRole="button" accessibilityLabel="Recenter map" onPress={recenter} style={[styles.locate, { top: insets.top + 64 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Recenter map" onPress={recenter} style={[styles.locate, { top: insets.top + 112 }]}>
         <BlurView intensity={40} tint="dark" style={styles.locateInner}>
           <Icon name={{ ios: me.coords ? 'location.fill' : 'location', android: 'my_location' }} size={17} />
         </BlurView>
@@ -120,26 +141,6 @@ export default function Explore() {
       {/* ---------- Selected club, set like an M page ---------- */}
       <View pointerEvents="box-none" style={[styles.bottom, { paddingBottom: tabBar }]}>
         <ClubSpotlight key={current.id} club={current} status={status} away={away(current)} />
-        <View style={styles.filters}>
-          {(['run', 'lift', 'all'] as const).map((f) => {
-            const on = f === filter;
-            return (
-              <Pressable
-                key={f}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  if (on) return;
-                  select();
-                  setFilter(f);
-                }}
-                style={styles.filter}
-                hitSlop={6}>
-                <Text style={[styles.filterText, on && styles.filterOn]}>{f === 'run' ? 'Run' : f === 'lift' ? 'Lift' : 'All'}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
     </View>
   );
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brand: { fontSize: 15, fontWeight: '600', color: C.text, letterSpacing: 2.4 },
   city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4 },
-  pillRow: { marginTop: 22, flexDirection: 'row' },
+  pillRow: { marginTop: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
   pillText: { fontSize: 11, fontWeight: '500', color: 'rgba(255,255,255,0.85)', letterSpacing: 1.8 },
   locate: { position: 'absolute', right: 24, width: 44, height: 44, borderRadius: 22, overflow: 'hidden' },
@@ -225,9 +226,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 44, lineHeight: 46, fontWeight: '300', color: C.text, letterSpacing: -0.9, textTransform: 'uppercase' },
   arrow: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
   meta: { fontSize: 16, color: C.secondary, marginTop: 10 },
-  filters: { flexDirection: 'row', gap: 4, paddingHorizontal: 12 },
-  filter: { paddingHorizontal: 12, paddingVertical: 8 },
-  filterText: { fontSize: 19, color: C.tertiary },
+  filters: { flexDirection: 'row', gap: 2, marginRight: -8 },
+  filter: { paddingHorizontal: 8, paddingVertical: 6 },
+  filterText: { fontSize: 16, color: C.tertiary },
   filterOn: { color: C.text, fontWeight: '600', textShadowColor: 'rgba(255,255,255,0.6)', textShadowRadius: 14 },
 });
 
