@@ -40,8 +40,8 @@ export const clubs: Record<ClubId, Club> = {
     tagline: 'Rather late than never',
     blurb: "Africa's largest social run club.",
     description: [
-      'Running Late Club started on the Sea Point promenade as a few friends who were always a little behind schedule. It is now the biggest social run club in Africa, with hundreds of runners turning up every week.',
-      'Every run is open to all levels. Pacers lead each group, routes follow the Atlantic coast, and nobody gets left behind. Come for the run, stay for the coffee after.',
+      "South Africa's largest running club is built for you — it's a place where everyday athletes find belonging, connection and inspiration to dream bigger.",
+      "Meeting at Clifton every week, this electric running club chases the majestic Atlantic coastline as the sun sets and Lion's Head glows gold. So whether you're in Cape Town to start your running journey, stay consistent, chase PBs, or simply want to socialise and explore, the Running Late Club is your certified club of choice.",
     ],
     gallery: [
       require('@/assets/images/clubs/rlc/gallery-1.jpg'),
