@@ -2,26 +2,30 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { tap } from '@/components/haptics';
 import { Icon, I } from '@/components/icon';
-import { TODAY, week, type Session } from '@/data/mock';
+import { dateOf, TODAY, week, type Session } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, hairline } from '@/theme';
 
-/** Days of the week (from `from` onward) that have sessions, with those sessions. */
+/**
+ * Days of the week (from `from` onward) that have sessions, with those sessions.
+ * If none are left this week, wraps to next week's days, marked `nextWeek`.
+ */
 export function groupByDay(list: Session[], from = 0) {
-  return week
-    .map((d, i) => ({ d, i, items: list.filter((s) => s.day === i) }))
-    .filter(({ i, items }) => i >= from && items.length > 0);
+  const group = (start: number, nextWeek: boolean) =>
+    week.map((d, i) => ({ d, i, nextWeek, items: list.filter((s) => s.day === i) })).filter(({ i, items }) => i >= start && items.length > 0);
+  const thisWeek = group(from, false);
+  return thisWeek.length > 0 ? thisWeek : group(0, true);
 }
 
 /** One day of the timeline: big thin date on the left, its sessions with Book on the right. */
-export function DayBlock({ day, items }: { day: number; items: Session[] }) {
+export function DayBlock({ day, items, nextWeek = false }: { day: number; items: Session[]; nextWeek?: boolean }) {
   const { state, dispatch } = useStore();
   const d = week[day];
   return (
     <View style={styles.block}>
       <View style={styles.stamp}>
-        <Text style={styles.num}>{d.date}</Text>
-        <Text style={styles.name}>{day === TODAY ? 'TODAY' : d.short.toUpperCase()}</Text>
+        <Text style={styles.num}>{nextWeek ? dateOf(day, 1) : d.date}</Text>
+        <Text style={styles.name}>{nextWeek ? `NEXT ${d.short.toUpperCase()}` : day === TODAY ? 'TODAY' : d.short.toUpperCase()}</Text>
       </View>
       <View style={{ flex: 1 }}>
         {items.map((s, k) => {

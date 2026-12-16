@@ -89,19 +89,50 @@ export const city = 'Cape Town';
 
 export const mapRegion = { latitude: -33.9275, longitude: 18.3865, latitudeDelta: 0.042, longitudeDelta: 0.042 };
 
-/** The prototype's week. Mon 17 – Sun 23, with Wednesday as "today". */
-export const week = [
-  { key: 'mon', short: 'Mon', letter: 'M', date: 17, name: 'Monday' },
-  { key: 'tue', short: 'Tue', letter: 'T', date: 18, name: 'Tuesday' },
-  { key: 'wed', short: 'Wed', letter: 'W', date: 19, name: 'Wednesday' },
-  { key: 'thu', short: 'Thu', letter: 'T', date: 20, name: 'Thursday' },
-  { key: 'fri', short: 'Fri', letter: 'F', date: 21, name: 'Friday' },
-  { key: 'sat', short: 'Sat', letter: 'S', date: 22, name: 'Saturday' },
-  { key: 'sun', short: 'Sun', letter: 'S', date: 23, name: 'Sunday' },
+/**
+ * Test override: set to a date like '2026-12-20' and the whole app behaves as
+ * if that is today. Leave null to follow the device's real local date.
+ */
+export const TEST_TODAY: string | null = null;
+
+/** Today as a local date at midnight (TEST_TODAY when set). Read once at launch. */
+function startOfToday() {
+  if (TEST_TODAY) {
+    const [y, m, d] = TEST_TODAY.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+const today = startOfToday();
+
+/** Index into `week` for "today" (0 = Monday … 6 = Sunday). */
+export const TODAY = (today.getDay() + 6) % 7;
+
+/** Monday of the current week. */
+const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - TODAY);
+
+/**
+ * Day of the month for weekday `day` (0 = Monday), `weeksAhead` weeks from
+ * this one. Date arithmetic rolls over month and year ends (e.g. Thu 31 → Fri 1).
+ */
+export function dateOf(day: number, weeksAhead = 0) {
+  return new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + weeksAhead * 7 + day).getDate();
+}
+
+const weekdays = [
+  { key: 'mon', short: 'Mon', letter: 'M', name: 'Monday' },
+  { key: 'tue', short: 'Tue', letter: 'T', name: 'Tuesday' },
+  { key: 'wed', short: 'Wed', letter: 'W', name: 'Wednesday' },
+  { key: 'thu', short: 'Thu', letter: 'T', name: 'Thursday' },
+  { key: 'fri', short: 'Fri', letter: 'F', name: 'Friday' },
+  { key: 'sat', short: 'Sat', letter: 'S', name: 'Saturday' },
+  { key: 'sun', short: 'Sun', letter: 'S', name: 'Sunday' },
 ] as const;
 
-/** Index into `week` for "today". */
-export const TODAY = 2;
+/** The current calendar week, Monday to Sunday, with real dates. */
+export const week = weekdays.map((d, i) => ({ ...d, date: dateOf(i) }));
 
 export type Session = {
   id: string;

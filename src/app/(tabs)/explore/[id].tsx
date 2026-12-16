@@ -44,11 +44,13 @@ export default function ClubPage() {
   const barOpacity = scrollY.interpolate({ inputRange: [heroH * 0.5, heroH * 0.7], outputRange: [0, 1], extrapolate: 'clamp' });
 
   // RLC shows only the next two events here; the rest live behind "Full calendar".
+  // Wraps to next week when nothing is left this week.
   const upcoming = groupByDay(
     sessions.filter((s) => s.club === club.id),
     TODAY,
-  ).flatMap((d) => d.items);
-  const days = groupByDay(club.id === 'rlc' ? upcoming.slice(0, PREVIEW_EVENTS) : upcoming, TODAY);
+  );
+  const shown = upcoming.flatMap((d) => d.items).slice(0, club.id === 'rlc' ? PREVIEW_EVENTS : undefined);
+  const days = upcoming.map((d) => ({ ...d, items: d.items.filter((s) => shown.includes(s)) })).filter((d) => d.items.length > 0);
 
   return (
     <View style={styles.root}>
@@ -106,9 +108,9 @@ export default function ClubPage() {
         <Reveal scrollY={scrollY} viewport={H}>
           <SectionTitle eyebrow="THIS WEEK" title={club.id === 'rlc' ? 'Upcoming events' : 'Classes'} />
         </Reveal>
-        {days.map(({ i, items }) => (
+        {days.map(({ i, items, nextWeek }) => (
           <Reveal key={i} scrollY={scrollY} viewport={H}>
-            <DayBlock day={i} items={items} />
+            <DayBlock day={i} items={items} nextWeek={nextWeek} />
           </Reveal>
         ))}
         {club.id === 'rlc' && (
