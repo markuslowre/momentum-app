@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { tap } from '@/components/haptics';
 import { Icon, I } from '@/components/icon';
-import { dateOf, goingLabel, TODAY, week, type Session } from '@/data/mock';
+import { dateOf, formatRand, goingLabel, TODAY, week, type Session } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, hairline } from '@/theme';
 
@@ -36,6 +36,7 @@ export function DayBlock({ day, items, nextWeek = false }: { day: number; items:
                 <Text style={styles.title}>{s.title}</Text>
                 <Text style={styles.meta}>
                   {s.time} · {s.note}
+                  {s.event ? ` · ${formatRand(s.event.price)}` : ''}
                 </Text>
                 <Text style={styles.meta}>{[s.place, goingLabel(s, booked)].filter(Boolean).join(' · ')}</Text>
               </View>

@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
 import { ClubLoop, hasFootage } from '@/components/club-loop';
 import { type GlowVariant } from '@/components/video-loop';
-import { city, clubList, goingLabel, isLive, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
+import { city, clubList, formatRand, goingLabel, isLive, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, curve } from '@/theme';
 
@@ -247,11 +247,11 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
           </Animated.View>
         </View>
         <Animated.Text style={[styles.meta, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
-          {s ? [s.time, s.place, goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week for this filter.'}
+          {s ? [s.time, s.place, special && formatRand(special.price), goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week for this filter.'}
         </Animated.Text>
         {special?.after ? (
           <Animated.Text style={[styles.metaAfter, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
-            Then {special.after.title.toLowerCase()} · {special.after.time}
+            Then {special.after.title.toLowerCase()} · {special.after.time} · {formatRand(special.after.price)}
           </Animated.Text>
         ) : null}
       </View>

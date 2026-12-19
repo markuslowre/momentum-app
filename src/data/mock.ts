@@ -177,8 +177,10 @@ export type ClubEvent = {
   area: string;
   /** Where the pin sits on the map: the meeting point. */
   coord: { latitude: number; longitude: number };
-  /** An optional second part straight after, such as an afterparty. */
-  after?: { title: string; time: string };
+  /** Ticket price in rand for the main event. */
+  price: number;
+  /** An optional second part straight after, such as an afterparty, with its own ticket. */
+  after?: { title: string; time: string; price: number };
   evening?: boolean;
 };
 
@@ -197,7 +199,8 @@ export const events: ClubEvent[] = [
     place: 'CHIMI, 69 Shortmarket St',
     area: 'CBD',
     coord: { latitude: -33.9209, longitude: 18.4184 }, // EDIT: nudge if the pin isn't on CHIMI's door
-    after: { title: 'Afterparty', time: '9:30–11:30 AM' },
+    price: 250,
+    after: { title: 'Afterparty', time: '9:30–11:30 AM', price: 50 },
   },
 ];
 

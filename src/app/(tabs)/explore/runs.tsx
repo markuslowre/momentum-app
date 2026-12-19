@@ -24,7 +24,7 @@ export default function Schedule() {
         <Group>
           {list.map((s) => {
             const booked = state.booked.includes(s.id);
-            const price = s.dropIn ? (tier?.trackIncluded ? 'Free with Track+' : formatRand(s.dropIn)) : null;
+            const price = s.event ? formatRand(s.event.price) : s.dropIn ? (tier?.trackIncluded ? 'Free with Track+' : formatRand(s.dropIn)) : null;
             return (
               <Row
                 key={s.id}
