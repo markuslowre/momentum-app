@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
 import { ClubLoop, hasFootage } from '@/components/club-loop';
 import { type GlowVariant } from '@/components/video-loop';
-import { city, clubList, goingLabel, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
+import { city, clubList, goingLabel, isLive, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, curve } from '@/theme';
 
@@ -221,7 +221,7 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
             <Text style={[styles.index, { marginBottom: 0 }]}>
               {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </Text>
-            {special ? <SpecialTag /> : null}
+            {special ? <SpecialTag live={isLive(special)} /> : null}
           </View>
           <Text style={styles.eyebrow}>
             {when} · {club.name}
@@ -249,6 +249,11 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
         <Animated.Text style={[styles.meta, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
           {s ? [s.time, s.place, goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week for this filter.'}
         </Animated.Text>
+        {special?.after ? (
+          <Animated.Text style={[styles.metaAfter, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
+            Then {special.after.title.toLowerCase()} · {special.after.time}
+          </Animated.Text>
+        ) : null}
       </View>
     </View>
   );
@@ -311,8 +316,8 @@ function ClubCard({ club, width, height }: { club: Club; width: number; height: 
   );
 }
 
-/** "● SPECIAL EDITION": a hairline capsule whose dot breathes, so the page reads as live. */
-function SpecialTag() {
+/** "● HAPPENING NOW" while the event is on, "● SPECIAL EDITION" otherwise. The dot breathes. */
+function SpecialTag({ live }: { live: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
@@ -327,7 +332,7 @@ function SpecialTag() {
   return (
     <View style={styles.special}>
       <Animated.View style={[styles.specialDot, { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]} />
-      <Text style={styles.specialText}>SPECIAL EDITION</Text>
+      <Text style={styles.specialText}>{live ? 'HAPPENING NOW' : 'SPECIAL EDITION'}</Text>
     </View>
   );
 }
@@ -388,6 +393,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 50, lineHeight: 52, fontWeight: '300', color: C.text, letterSpacing: -1, textTransform: 'uppercase' },
   arrow: { width: 84, height: 84, borderRadius: 42, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
   meta: { fontSize: 17, color: C.secondary, marginTop: 12 },
+  metaAfter: { fontSize: 15, color: C.tertiary, marginTop: 4 },
 
   // Your clubs
   card: { borderRadius: 28, ...curve, overflow: 'hidden', backgroundColor: '#0E0E0E', padding: 22 },

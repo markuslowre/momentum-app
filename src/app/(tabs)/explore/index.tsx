@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { select, tap } from '@/components/haptics';
 import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
-import { city, clubList, clubs, mapRegion, todaysEvents, type Club } from '@/data/mock';
+import { city, clubList, clubs, isLive, mapRegion, todaysEvents, type Club } from '@/data/mock';
 import { distanceKm, formatDistance, useMyLocation } from '@/hooks/use-my-location';
 import { useStore } from '@/store/app-store';
 import { C } from '@/theme';
@@ -193,9 +193,11 @@ export default function Explore() {
         {event ? (
           <Spotlight
             key={event.id}
-            eyebrow={`Today · Special edition · ${event.area}`}
-            name={`${clubs[event.club].short} ×\n${event.partner}`}
-            meta={[event.time, event.place, me.coords ? `${formatDistance(distanceKm(me.coords, event.coord))} away` : ''].filter(Boolean).join(' · ')}
+            eyebrow={`${isLive(event) ? 'Happening now' : 'Today'} · ${clubs[event.club].short} × ${event.partner}`}
+            name={event.title.replace(/ (\S+)$/, '\n$1')}
+            meta={[event.time, event.place, event.after && `${event.after.title} ${event.after.time.split('–')[0]}`, me.coords && `${formatDistance(distanceKm(me.coords, event.coord))} away`]
+              .filter(Boolean)
+              .join(' · ')}
             label={`Open ${clubs[event.club].name}`}
             onOpen={() => router.push({ pathname: '/explore/[id]', params: { id: event.club } })}
           />

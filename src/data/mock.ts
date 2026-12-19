@@ -167,11 +167,18 @@ export type ClubEvent = {
   date: string;
   partner: string;
   title: string;
+  /** What's included, for the club page's schedule. */
+  note: string;
   time: string;
+  /** 24-hour local times; the event reads as "happening now" from start to end. */
+  start: string;
+  end: string;
   place: string;
   area: string;
   /** Where the pin sits on the map: the meeting point. */
   coord: { latitude: number; longitude: number };
+  /** An optional second part straight after, such as an afterparty. */
+  after?: { title: string; time: string };
   evening?: boolean;
 };
 
@@ -181,12 +188,16 @@ export const events: ClubEvent[] = [
     club: 'rlc',
     kind: 'run',
     date: '2026-12-19',
-    partner: 'Chimi',
-    title: 'RLC × Chimi',
-    time: 'This morning', // EDIT: start time, e.g. '8:00 AM'
-    place: 'Cape Town CBD', // EDIT: meeting point, e.g. 'Chimi, Bree Street'
+    partner: 'CHIMI',
+    title: 'Late Breakfast Club',
+    note: 'Run, coffee, breakfast',
+    time: '8:00–9:30 AM',
+    start: '08:00',
+    end: '11:30', // through the afterparty
+    place: 'CHIMI, 69 Shortmarket St',
     area: 'CBD',
-    coord: { latitude: -33.9249, longitude: 18.4201 }, // EDIT: the meeting point's map position
+    coord: { latitude: -33.9209, longitude: 18.4184 }, // EDIT: nudge if the pin isn't on CHIMI's door
+    after: { title: 'Afterparty', time: '9:30–11:30 AM' },
   },
 ];
 
@@ -200,8 +211,18 @@ function dayOfDate(date: string) {
 /** This week's events, as sessions on their weekday. */
 const eventSessions: Session[] = events.flatMap((e) => {
   const day = dayOfDate(e.date);
-  return day === null ? [] : [{ id: e.id, club: e.club, kind: e.kind, day, title: e.title, time: e.time, place: e.place, note: 'Special edition', going: 0, evening: e.evening, event: e }];
+  return day === null ? [] : [{ id: e.id, club: e.club, kind: e.kind, day, title: e.title, time: e.time, place: e.place, note: e.note, going: 0, evening: e.evening, event: e }];
 });
+
+/** True while today's event is on (start to end, local time). */
+export function isLive(e: ClubEvent, now = new Date()) {
+  const [y, m, d] = e.date.split('-').map(Number);
+  const at = (hhmm: string) => {
+    const [h, min] = hhmm.split(':').map(Number);
+    return new Date(y, m - 1, d, h, min).getTime();
+  };
+  return now.getTime() >= at(e.start) && now.getTime() < at(e.end);
+}
 
 /** Events happening today, for the map's glowing pins. */
 export const todaysEvents = eventSessions.filter((s) => s.day === TODAY).map((s) => s.event!);
