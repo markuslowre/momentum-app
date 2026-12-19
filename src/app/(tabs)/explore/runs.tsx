@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { Button, Group, Row, Screen, Section, WeekStrip } from '@/components/ui';
-import { formatRand, sessions, TODAY, week } from '@/data/mock';
+import { formatRand, goingLabel, sessions, TODAY, week } from '@/data/mock';
 import { useMembershipTier, useStore } from '@/store/app-store';
 import { T } from '@/theme';
 
@@ -29,7 +29,7 @@ export default function Schedule() {
               <Row
                 key={s.id}
                 title={`${s.time}  ${s.title}`}
-                subtitle={[s.place, s.note, `${s.going + (booked ? 1 : 0)}${s.cap ? `/${s.cap}` : ''} going`, price].filter(Boolean).join(' · ')}
+                subtitle={[s.place, s.note, goingLabel(s, booked), price].filter(Boolean).join(' · ')}
                 trailing={<Button small tone={booked ? 'secondary' : 'primary'} label={booked ? 'Booked' : 'Book'} onPress={() => dispatch({ type: 'toggleBooking', sessionId: s.id })} />}
               />
             );

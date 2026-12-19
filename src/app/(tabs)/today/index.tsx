@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
 import { ClubLoop, hasFootage } from '@/components/club-loop';
 import { type GlowVariant } from '@/components/video-loop';
-import { city, clubList, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
+import { city, clubList, goingLabel, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, curve } from '@/theme';
 
@@ -197,9 +197,12 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
   const m = layers(scrollY, index, H);
   const { club, session: s, sameDay } = page;
   const when = !s ? week[day].name : sameDay ? (day === TODAY ? (s.evening ? 'Tonight' : 'Today') : week[day].name) : `Next ${week[s.day].name}`;
+  const special = s?.event;
   const open = () => {
     tap();
-    router.push({ pathname: '/explore/[id]', params: { id: club.id } });
+    // A special event opens the map at its meeting point; a normal session opens the club.
+    if (special) router.navigate({ pathname: '/explore', params: { focus: special.id } });
+    else router.push({ pathname: '/explore/[id]', params: { id: club.id } });
   };
 
   return (
@@ -214,11 +217,15 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
       <View style={{ flex: 1 }} />
       <View style={[styles.hero, { paddingBottom: bottom }]}>
         <Animated.View style={{ opacity: m.eyebrowOpacity, transform: [{ translateY: m.eyebrowY }] }}>
-          <Text style={styles.index}>
-            {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
-          </Text>
+          <View style={styles.indexRow}>
+            <Text style={[styles.index, { marginBottom: 0 }]}>
+              {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            </Text>
+            {special ? <SpecialTag /> : null}
+          </View>
           <Text style={styles.eyebrow}>
             {when} · {club.name}
+            {special ? ` × ${special.partner}` : ''}
           </Text>
         </Animated.View>
         <View style={styles.heroRow}>
@@ -232,7 +239,7 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
           <Animated.View style={{ transform: [{ translateY: m.titleY }, { scale: m.arrowScale }, { rotate: m.arrowRotate }] }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Open ${club.name}`}
+              accessibilityLabel={special ? `Show ${special.title} on the map` : `Open ${club.name}`}
               onPress={open}
               style={({ pressed }) => [styles.arrow, { opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
               <Icon name={{ ios: 'arrow.right', android: 'arrow_forward' }} size={26} color="#000" weight="semibold" />
@@ -240,7 +247,7 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
           </Animated.View>
         </View>
         <Animated.Text style={[styles.meta, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
-          {s ? `${s.time} · ${s.place} · ${s.going + (booked ? 1 : 0)} going${booked ? ' · Booked' : ''}` : 'Nothing on this week for this filter.'}
+          {s ? [s.time, s.place, goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week for this filter.'}
         </Animated.Text>
       </View>
     </View>
@@ -304,6 +311,27 @@ function ClubCard({ club, width, height }: { club: Club; width: number; height: 
   );
 }
 
+/** "● SPECIAL EDITION": a hairline capsule whose dot breathes, so the page reads as live. */
+function SpecialTag() {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: nativeDriver }),
+        Animated.timing(t, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: nativeDriver }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <View style={styles.special}>
+      <Animated.View style={[styles.specialDot, { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]} />
+      <Text style={styles.specialText}>SPECIAL EDITION</Text>
+    </View>
+  );
+}
+
 /** "NEXT · HORIZEN GYM ⌄", gently bobbing. */
 function NextHint({ label }: { label: string }) {
   const [t] = useState(() => new Animated.Value(0));
@@ -351,6 +379,10 @@ const styles = StyleSheet.create({
   ghost: { position: 'absolute', left: -12, right: -40, fontSize: 230, lineHeight: 240, fontWeight: '100', color: 'rgba(255,255,255,0.07)', letterSpacing: -14 },
   hero: { paddingHorizontal: 24 },
   index: { fontSize: 12, fontWeight: '600', color: C.tertiary, letterSpacing: 2, marginBottom: 8 },
+  indexRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  special: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 24, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  specialDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.text, shadowColor: '#FFFFFF', shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+  specialText: { fontSize: 10, fontWeight: '600', color: C.text, letterSpacing: 1.8 },
   eyebrow: { fontSize: 17, color: C.secondary, marginBottom: 10 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   title: { fontSize: 50, lineHeight: 52, fontWeight: '300', color: C.text, letterSpacing: -1, textTransform: 'uppercase' },

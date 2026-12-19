@@ -148,9 +148,71 @@ export type Session = {
   evening?: boolean;
   /** Per-session price for anyone not on Track+. */
   dropIn?: number;
+  /** Set on one-off special editions, e.g. a collab with a brand. */
+  event?: ClubEvent;
 };
 
-export const sessions: Session[] = [
+/**
+ * One-off club events on a real date, such as a collab run with a brand.
+ * On its day an event replaces that club's usual session in Today, and it
+ * gets its own glowing pin on the Explore map. It only shows in its own week.
+ *
+ * ✏️  To correct the details, edit the lines marked EDIT below.
+ */
+export type ClubEvent = {
+  id: string;
+  club: ClubId;
+  kind: SessionKind;
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  partner: string;
+  title: string;
+  time: string;
+  place: string;
+  area: string;
+  /** Where the pin sits on the map: the meeting point. */
+  coord: { latitude: number; longitude: number };
+  evening?: boolean;
+};
+
+export const events: ClubEvent[] = [
+  {
+    id: 'rlc-chimi',
+    club: 'rlc',
+    kind: 'run',
+    date: '2026-12-19',
+    partner: 'Chimi',
+    title: 'RLC × Chimi',
+    time: 'This morning', // EDIT: start time, e.g. '8:00 AM'
+    place: 'Cape Town CBD', // EDIT: meeting point, e.g. 'Chimi, Bree Street'
+    area: 'CBD',
+    coord: { latitude: -33.9249, longitude: 18.4201 }, // EDIT: the meeting point's map position
+  },
+];
+
+/** Index into `week` for a YYYY-MM-DD date, or null when it isn't this week. */
+function dayOfDate(date: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  const diff = Math.round((new Date(y, m - 1, d).getTime() - monday.getTime()) / 86400000);
+  return diff >= 0 && diff < 7 ? diff : null;
+}
+
+/** This week's events, as sessions on their weekday. */
+const eventSessions: Session[] = events.flatMap((e) => {
+  const day = dayOfDate(e.date);
+  return day === null ? [] : [{ id: e.id, club: e.club, kind: e.kind, day, title: e.title, time: e.time, place: e.place, note: 'Special edition', going: 0, evening: e.evening, event: e }];
+});
+
+/** Events happening today, for the map's glowing pins. */
+export const todaysEvents = eventSessions.filter((s) => s.day === TODAY).map((s) => s.event!);
+
+/** "48/60 going", or nothing yet for a brand-new event. */
+export function goingLabel(s: Session, booked: boolean) {
+  const n = s.going + (booked ? 1 : 0);
+  return n > 0 ? `${n}${s.cap ? `/${s.cap}` : ''} going` : '';
+}
+
+const regularSessions: Session[] = [
   { id: 'rlc-mon', club: 'rlc', kind: 'run', day: 0, title: 'Recovery jog', time: '6:00 AM', place: 'Sea Point Promenade', note: 'Easy pace', going: 64 },
   { id: 'hzn-mon', club: 'horizen', kind: 'lift', day: 0, title: 'Strength floor', time: '7:00 AM', place: 'Horizen Gym', note: 'Coached', going: 14, cap: 18 },
   { id: 'rlc-tue', club: 'rlc', kind: 'run', day: 1, title: 'Tempo intervals', time: '5:45 PM', place: 'Green Point Park', note: 'Intermediate', going: 88, evening: true },
@@ -163,6 +225,12 @@ export const sessions: Session[] = [
   { id: 'rlc-sat', club: 'rlc', kind: 'run', day: 5, title: 'Saturday long run', time: '7:00 AM', place: 'Mouille Point Lighthouse', note: '10–21 km', going: 156 },
   { id: 'hzn-sat', club: 'horizen', kind: 'lift', day: 5, title: 'Weekend strength', time: '9:00 AM', place: 'Horizen Gym', note: 'Coached', going: 15, cap: 18 },
   { id: 'rlc-sun', club: 'rlc', kind: 'run', day: 6, title: 'Coffee run', time: '8:00 AM', place: 'Camps Bay Beachfront', note: 'Chatty pace', going: 97 },
+];
+
+/** The week's sessions. A club's special event replaces its usual session that day. */
+export const sessions: Session[] = [
+  ...regularSessions.filter((s) => !eventSessions.some((e) => e.club === s.club && e.day === s.day)),
+  ...eventSessions,
 ];
 
 export type Tier = {
