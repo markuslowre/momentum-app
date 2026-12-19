@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Globe, type GlobePoint } from '@/components/globe';
@@ -22,10 +23,12 @@ export default function Passport() {
   const tier = useMembershipTier();
   const bookings = sessions.filter((s) => state.booked.includes(s.id)).sort((a, b) => a.day - b.day);
   const empty = !tier && state.passes.length === 0;
+  // While a finger is on the globe it spins the world instead of scrolling the page.
+  const [spinning, setSpinning] = useState(false);
 
   return (
-    <Screen>
-      <World stamped={!empty} />
+    <Screen scrollEnabled={!spinning}>
+      <World stamped={!empty} onGrab={setSpinning} />
 
       {empty && (
         <View style={styles.empty}>
@@ -101,14 +104,14 @@ const CAPE_TOWN: [number, number] = [(clubs.rlc.coord.longitude + clubs.horizen.
  * The globe at the top of Passport. Cape Town glows, brighter once you hold
  * a membership or pass there (your first stamp). Copy is a first draft.
  */
-function World({ stamped }: { stamped: boolean }) {
+function World({ stamped, onGrab }: { stamped: boolean; onGrab: (held: boolean) => void }) {
   const { width } = useWindowDimensions();
   const size = Math.min(width - 32, 420);
   const points: GlobePoint[] = [{ id: 'cape-town', coord: CAPE_TOWN, strength: stamped ? 1 : 0.6 }];
   return (
     <View style={styles.world}>
       <Text style={styles.eyebrow}>YOUR WORLD</Text>
-      <Globe size={size} points={points} start={[CAPE_TOWN[0], CAPE_TOWN[1]]} />
+      <Globe size={size} points={points} start={[CAPE_TOWN[0], CAPE_TOWN[1]]} onGrab={onGrab} />
       <Text style={styles.worldTitle}>Cape Town is lit</Text>
       <Text style={styles.worldSub}>{stamped ? 'Your first stamp. The world is next.' : 'Your first stamp is waiting. The world is next.'}</Text>
       <Text style={styles.eyebrow}>1 CITY · 2 CLUBS</Text>
