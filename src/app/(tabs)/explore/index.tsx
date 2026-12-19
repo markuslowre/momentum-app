@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { select, tap } from '@/components/haptics';
 import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
-import { city, clubList, clubs, formatRand, isLive, mapRegion, todaysEvents, type Club } from '@/data/mock';
+import { city, clubList, clubs, formatRand, isLive, mapRegion, todaysEvents, type Club, type ClubId } from '@/data/mock';
 import { distanceKm, formatDistance, useMyLocation } from '@/hooks/use-my-location';
 import { useStore } from '@/store/app-store';
 import { C } from '@/theme';
@@ -30,8 +30,14 @@ function frame(points: Coord[]) {
   return { latitude, longitude, latitudeDelta, longitudeDelta };
 }
 
-/** On an event day the map opens framed on the clubs and the event's meeting point. */
-const openingRegion = todaysEvents.length ? frame([...clubList.map((c) => c.coord), ...todaysEvents.map((e) => e.coord)]) : mapRegion;
+/** A club's special event today, if it has one. */
+const eventFor = (id: ClubId) => todaysEvents.find((e) => e.club === id);
+
+/** Where a club's pin sits today: its event's meeting point, otherwise its home spot. */
+const pinAt = (c: Club) => eventFor(c.id)?.coord ?? c.coord;
+
+/** On an event day the map opens framed on wherever the clubs are today. */
+const openingRegion = todaysEvents.length ? frame(clubList.map(pinAt)) : mapRegion;
 
 /**
  * Explore: a native map (Apple Maps on iOS, Google Maps on Android, both in
@@ -44,35 +50,31 @@ export default function Explore() {
   const map = useRef<MapView>(null);
   const { state } = useStore();
   const [filter, setFilter] = useState<Filter>('all');
-  // Today's special event takes the spotlight first; otherwise Running Late Club.
-  const [selected, setSelected] = useState<string>(todaysEvents[0]?.id ?? 'rlc');
+  // The club with an event today takes the spotlight first; otherwise Running Late Club.
+  const [selected, setSelected] = useState<ClubId>(todaysEvents[0]?.club ?? 'rlc');
   const me = useMyLocation();
   const { focus: focusParam } = useLocalSearchParams<{ focus?: string }>();
 
   const visible = clubList.filter((c) => filter === 'all' || (filter === 'run' ? c.kind === 'Run club' : c.kind === 'Gym'));
-  const visibleEvents = todaysEvents.filter((e) => filter === 'all' || e.kind === filter);
-  const event = visibleEvents.find((e) => e.id === selected);
-  const current = event ? clubs[event.club] : (visible.find((c) => c.id === selected) ?? visible[0]);
+  const current = visible.find((c) => c.id === selected) ?? visible[0];
+  const event = eventFor(current.id);
+  const liveEvents = todaysEvents.filter((e) => isLive(e) && visible.some((c) => c.id === e.club));
   const status = current.id === 'rlc' && state.membership ? 'Member' : current.id === 'horizen' && state.passes.length ? 'Pass holder' : 'Certified';
   const tabBar = Platform.OS === 'ios' ? insets.bottom + 58 : 16;
-  const currentId = event?.id ?? current.id;
 
-  const where = (id: string) => todaysEvents.find((e) => e.id === id)?.coord ?? clubList.find((c) => c.id === id)?.coord;
-
-  const focus = (id: string) => {
-    const coord = where(id);
-    if (!coord) return;
-    if (id !== currentId) select();
+  const focus = (id: ClubId) => {
+    if (id !== current.id) select();
     setSelected(id);
-    map.current?.animateToRegion({ ...coord, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 380);
+    map.current?.animateToRegion({ ...pinAt(clubs[id]), latitudeDelta: 0.03, longitudeDelta: 0.03 }, 380);
   };
 
-  // Arriving from Today's "special edition" arrow: select that event, then fly to its pin.
+  // Arriving from Today's "special edition" arrow: select that event's club, then fly to its pin.
   const [arrivedFor, setArrivedFor] = useState<string | undefined>();
-  if (focusParam && focusParam !== arrivedFor && todaysEvents.some((e) => e.id === focusParam)) {
+  const arriving = todaysEvents.find((e) => e.id === focusParam);
+  if (arriving && focusParam !== arrivedFor) {
     setArrivedFor(focusParam);
     setFilter('all');
-    setSelected(focusParam);
+    setSelected(arriving.club);
   }
   useEffect(() => {
     const coord = todaysEvents.find((e) => e.id === arrivedFor)?.coord;
@@ -92,8 +94,8 @@ export default function Explore() {
     map.current?.animateToRegion(openingRegion, 420);
   };
 
-  // Real distance when we know where you are, the club's listed distance otherwise.
-  const away = (c: Club) => (me.coords ? formatDistance(distanceKm(me.coords, c.coord)) : c.distance);
+  // Real distance to where the club is today when we know where you are, the listed distance otherwise.
+  const away = (c: Club) => (me.coords ? formatDistance(distanceKm(me.coords, pinAt(c))) : c.distance);
 
   return (
     <View style={styles.root}>
@@ -116,21 +118,14 @@ export default function Explore() {
             </View>
           </Marker>
         )}
-        {visibleEvents.map((e) => {
-          const on = e.id === currentId;
-          return (
-            <Marker key={`${e.id}-${on}`} coordinate={e.coord} anchor={{ x: 0.5, y: 0.5 }} onPress={() => focus(e.id)} tracksViewChanges={false} accessibilityLabel={e.title}>
-              <EventPin on={on} label={`${clubs[e.club].short} × ${e.partner.toUpperCase()}`} />
-            </Marker>
-          );
-        })}
+        {/* One pin per club. It moves to wherever the club meets today, and pulses while that's happening. */}
         {visible.map((c) => {
-          const on = c.id === currentId;
+          const on = c.id === current.id;
+          const e = eventFor(c.id);
+          const live = !!e && isLive(e);
           return (
-            <Marker key={`${c.id}-${on}`} coordinate={c.coord} anchor={{ x: 0.5, y: 0.5 }} onPress={() => focus(c.id)} tracksViewChanges={false}>
-              <View style={[styles.pin, on && styles.pinOn]}>
-                <Text style={[styles.pinText, on && styles.pinTextOn]}>{c.short}</Text>
-              </View>
+            <Marker key={`${c.id}-${on}-${live}`} coordinate={pinAt(c)} anchor={{ x: 0.5, y: 0.5 }} onPress={() => focus(c.id)} tracksViewChanges={false} accessibilityLabel={live ? `${c.name}, happening now` : c.name}>
+              <ClubPin label={c.short} on={on} live={live} />
             </Marker>
           );
         })}
@@ -155,7 +150,7 @@ export default function Explore() {
             <Icon name={{ ios: 'location.fill', android: 'near_me' }} size={9} />
             <Text style={styles.pillText}>
               {visible.length} {visible.length === 1 ? 'CLUB' : 'CLUBS'}
-              {visibleEvents.length ? ` · ${visibleEvents.length} ${visibleEvents.length === 1 ? 'EVENT' : 'EVENTS'} TODAY` : ' NEAR YOU'}
+              {liveEvents.length ? ` · ${liveEvents.length} LIVE NOW` : ' NEAR YOU'}
             </Text>
           </BlurView>
           {/* Run / Lift / All, top right */}
@@ -193,13 +188,13 @@ export default function Explore() {
         {event ? (
           <Spotlight
             key={event.id}
-            eyebrow={`${isLive(event) ? 'Happening now' : 'Today'} · ${clubs[event.club].short} × ${event.partner}`}
+            eyebrow={`${isLive(event) ? 'Happening now' : 'Today'} · ${current.short} × ${event.partner}`}
             name={event.title.replace(/ (\S+)$/, '\n$1')}
             meta={[`${event.time} · ${formatRand(event.price)}`, event.place, event.after && `${event.after.title} ${event.after.time.split('–')[0]} · ${formatRand(event.after.price)}`, me.coords && `${formatDistance(distanceKm(me.coords, event.coord))} away`]
               .filter(Boolean)
               .join(' · ')}
-            label={`Open ${clubs[event.club].name}`}
-            onOpen={() => router.push({ pathname: '/explore/[id]', params: { id: event.club } })}
+            label={`Open ${current.name}`}
+            onOpen={() => router.push({ pathname: '/explore/[id]', params: { id: current.id } })}
           />
         ) : (
           <Spotlight
@@ -256,28 +251,38 @@ function Spotlight({ eyebrow, name, meta, label, onOpen }: { eyebrow: string; na
 }
 
 /**
- * A live event's pin: a capsule ("RLC × CHIMI") with light pulsing out from it,
- * so it reads as happening now next to the still club pins.
+ * A club's round monogram pin, white when selected. While the club is meeting
+ * right now, light pops out of it in rings, so "live" needs no extra words.
  */
-function EventPin({ on, label }: { on: boolean; label: string }) {
+function ClubPin({ label, on, live }: { label: string; on: boolean; live: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }));
+    if (!live) return;
+    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: nativeDriver }));
     loop.start();
     return () => loop.stop();
-  }, [t]);
+  }, [t, live]);
+  const size = on ? PIN + 14 : PIN;
+  // Two rings half a beat apart, each easing out as it grows and fades.
+  const ring = (offset: number) => {
+    const p = Animated.modulo(Animated.add(t, offset), 1);
+    return {
+      opacity: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.7, 0] }),
+      transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1], easing: Easing.out(Easing.cubic) }) }],
+    };
+  };
   return (
-    <View style={styles.eventWrap}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.eventPulse,
-          { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scaleX: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }, { scaleY: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] },
-        ]}
-      />
-      <View style={[styles.eventPin, on && styles.eventPinOn]}>
-        <View style={[styles.eventDot, on && { backgroundColor: '#000' }]} />
-        <Text style={[styles.eventText, on && { color: '#000' }]}>{label}</Text>
+    // Room for the rings only while live, so a quiet pin keeps a pin-sized tap target.
+    <View style={[styles.pinWrap, live && { width: size * 2.4, height: size * 2.4 }]}>
+      {live && (
+        <>
+          <View pointerEvents="none" style={[styles.liveGlow, { width: size * 1.9, height: size * 1.9, borderRadius: size }]} />
+          <Animated.View pointerEvents="none" style={[styles.ring, { width: size, height: size, borderRadius: size / 2 }, ring(0)]} />
+          <Animated.View pointerEvents="none" style={[styles.ring, { width: size, height: size, borderRadius: size / 2 }, ring(0.5)]} />
+        </>
+      )}
+      <View style={[styles.pin, on && styles.pinOn, live && !on && styles.pinLive]}>
+        <Text style={[styles.pinText, on && styles.pinTextOn]}>{label}</Text>
       </View>
     </View>
   );
@@ -311,12 +316,10 @@ const styles = StyleSheet.create({
   pinOn: { width: PIN + 14, height: PIN + 14, borderRadius: (PIN + 14) / 2, backgroundColor: C.text, shadowColor: '#FFFFFF', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } },
   pinText: { fontSize: 11, fontWeight: '600', color: C.text, letterSpacing: 1 },
   pinTextOn: { fontSize: 13, color: '#000' },
-  eventWrap: { padding: 22, alignItems: 'center', justifyContent: 'center' },
-  eventPulse: { position: 'absolute', top: 22, bottom: 22, left: 22, right: 22, borderRadius: 999, borderWidth: 1.5, borderColor: '#FFFFFF' },
-  eventPin: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#141414', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', shadowColor: '#FFFFFF', shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
-  eventPinOn: { height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: C.text, borderColor: C.text, shadowOpacity: 0.55, shadowRadius: 18 },
-  eventDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.text },
-  eventText: { fontSize: 12, fontWeight: '600', color: C.text, letterSpacing: 1.2 },
+  pinWrap: { alignItems: 'center', justifyContent: 'center' },
+  pinLive: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', shadowColor: '#FFFFFF', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
+  ring: { position: 'absolute', borderWidth: 1.5, borderColor: '#FFFFFF' },
+  liveGlow: { position: 'absolute', backgroundImage: 'radial-gradient(circle closest-side, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0) 100%)' },
 
   // Bottom
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
