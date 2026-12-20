@@ -117,14 +117,28 @@ export default function Today() {
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: nativeDriver })}>
         {pages.map((p, i) => (
-          <ClubPage key={p.club.id} page={p} index={i} count={pages.length} H={H} day={day} scrollY={scrollY} booked={!!p.session && state.booked.includes(p.session.id)} bottom={tabBar + 70} />
+          <ClubPage key={p.club.id} page={p} index={i} count={pages.length} H={H} day={day} scrollY={scrollY} booked={!!p.session && state.booked.includes(p.session.id)} bottom={tabBar + 44} />
         ))}
-        <ClubsPage index={pages.length} H={H} width={width} scrollY={scrollY} bottom={tabBar + 70} />
+        <ClubsPage index={pages.length} H={H} width={width} scrollY={scrollY} bottom={tabBar + 44} />
       </Animated.ScrollView>
 
       {/* ---------- Pinned top ---------- */}
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 14 }]}>
+        {/* Run / Lift / All first: it decides what the week below shows */}
         <View style={styles.topRow}>
+          <View style={styles.filters}>
+            {(['run', 'lift', 'all'] as const).map((f) => {
+              const on = f === filter;
+              return (
+                <Pressable key={f} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => !on && reset(() => setFilter(f))} style={styles.filter} hitSlop={6}>
+                  <Text style={[styles.filterText, on && styles.filterOn]}>{f === 'run' ? 'Run' : f === 'lift' ? 'Lift' : 'All'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.city}>{city.toUpperCase()}</Text>
+        </View>
+        <View style={styles.weekRow}>
           <View style={styles.days}>
             {sundayFirst.map((d) => {
               const on = d === day;
@@ -136,7 +150,6 @@ export default function Today() {
               );
             })}
           </View>
-          <Text style={styles.city}>{city.toUpperCase()}</Text>
         </View>
       </View>
 
@@ -154,16 +167,6 @@ export default function Today() {
             <NextHint label={`NEXT · ${next ? next.club.name.toUpperCase() : 'YOUR CLUBS'}`} />
           </Pressable>
         ) : null}
-        <View style={styles.filters}>
-          {(['run', 'lift', 'all'] as const).map((f) => {
-            const on = f === filter;
-            return (
-              <Pressable key={f} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => !on && reset(() => setFilter(f))} style={styles.filter} hitSlop={6}>
-                <Text style={[styles.filterText, on && styles.filterOn]}>{f === 'run' ? 'Run' : f === 'lift' ? 'Lift' : 'All'}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
     </View>
   );
@@ -364,20 +367,21 @@ const styles = StyleSheet.create({
 
   // Pinned chrome
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 24 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  weekRow: { marginTop: 12 },
   days: { flexDirection: 'row', gap: 18 },
   day: { alignItems: 'center' },
   dayText: { fontSize: 15, color: C.tertiary, fontWeight: '400' },
   dayLine: { height: 2, width: 14, marginTop: 6, backgroundColor: 'transparent', borderRadius: 1 },
-  city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4, marginTop: 2 },
+  city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4 },
   progress: { position: 'absolute', right: 10, gap: 8, alignItems: 'center' },
   tick: { width: 3, height: 26, borderRadius: 2, backgroundColor: C.text },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  nextRow: { paddingHorizontal: 24, paddingBottom: 6, alignSelf: 'flex-start' },
+  nextRow: { paddingHorizontal: 24, paddingBottom: 16, alignSelf: 'flex-start' },
   nextText: { fontSize: 11, fontWeight: '600', color: C.secondary, letterSpacing: 2 },
-  filters: { flexDirection: 'row', gap: 4, paddingHorizontal: 12 },
-  filter: { paddingHorizontal: 12, paddingVertical: 8 },
-  filterText: { fontSize: 19, color: C.tertiary },
+  filters: { flexDirection: 'row', gap: 2, marginLeft: -8 },
+  filter: { paddingHorizontal: 8, paddingVertical: 6 },
+  filterText: { fontSize: 16, color: C.tertiary },
   filterOn: { color: C.text, fontWeight: '600', textShadowColor: 'rgba(255,255,255,0.6)', textShadowRadius: 14 },
 
   // Page

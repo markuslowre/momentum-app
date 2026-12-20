@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -146,14 +146,7 @@ export default function Explore() {
           <Text style={styles.city}>{city.toUpperCase()}</Text>
         </View>
         <View style={styles.pillRow}>
-          <BlurView intensity={40} tint="dark" style={styles.pill}>
-            <Icon name={{ ios: 'location.fill', android: 'near_me' }} size={9} />
-            <Text style={styles.pillText}>
-              {visible.length} {visible.length === 1 ? 'CLUB' : 'CLUBS'}
-              {liveEvents.length ? ` · ${liveEvents.length} LIVE NOW` : ' NEAR YOU'}
-            </Text>
-          </BlurView>
-          {/* Run / Lift / All, top right */}
+          {/* Run / Lift / All, top left */}
           <View style={styles.filters}>
             {(['run', 'lift', 'all'] as const).map((f) => {
               const on = f === filter;
@@ -174,6 +167,11 @@ export default function Explore() {
               );
             })}
           </View>
+          {/* Clubs near you, top right, above the locate button: the two location controls sit together */}
+          <BlurView intensity={40} tint="dark" style={styles.pill}>
+            <Icon name={{ ios: 'location.fill', android: 'near_me' }} size={9} />
+            <FadeText style={styles.pillText} text={nearbyLabel(filter, visible.length, liveEvents.length)} />
+          </BlurView>
         </View>
       </View>
 
@@ -212,6 +210,33 @@ export default function Explore() {
 }
 
 /** Eyebrow, thin uppercase name, next line and the white arrow. Rises in on change. */
+/**
+ * The count pill follows the filter: clubs for All, run clubs for Run, gyms for Lift.
+ * "Club" stays the word for the whole set, matching "Your clubs" on Today.
+ */
+function nearbyLabel(filter: Filter, count: number, live: number) {
+  const [one, many] = filter === 'run' ? ['RUN CLUB', 'RUN CLUBS'] : filter === 'lift' ? ['GYM', 'GYMS'] : ['CLUB', 'CLUBS'];
+  if (count === 0) return `NO ${many} NEARBY YET`;
+  const base = `${count} ${count === 1 ? one : many}`;
+  return live ? `${base} · ${live} LIVE NOW` : `${base} NEAR YOU`;
+}
+
+/** Text that crossfades when it changes, so a new count reads as a response to your tap. */
+function FadeText({ text, style }: { text: string; style: TextStyle }) {
+  const [shown, setShown] = useState(text);
+  const [o] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (text === shown) return;
+    Animated.timing(o, { toValue: 0, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }).start(({ finished }) => {
+      // A newer tap interrupted this fade; its own fade will finish the job.
+      if (!finished) return;
+      setShown(text);
+      Animated.timing(o, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }).start();
+    });
+  }, [text, shown, o]);
+  return <Animated.Text style={[style, { opacity: o }]}>{shown}</Animated.Text>;
+}
+
 function Spotlight({ eyebrow, name, meta, label, onOpen }: { eyebrow: string; name: string; meta: string; label: string; onOpen: () => void }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -329,7 +354,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 44, lineHeight: 46, fontWeight: '300', color: C.text, letterSpacing: -0.9, textTransform: 'uppercase' },
   arrow: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
   meta: { fontSize: 16, color: C.secondary, marginTop: 10 },
-  filters: { flexDirection: 'row', gap: 2, marginRight: -8 },
+  filters: { flexDirection: 'row', gap: 2, marginLeft: -8 },
   filter: { paddingHorizontal: 8, paddingVertical: 6 },
   filterText: { fontSize: 16, color: C.tertiary },
   filterOn: { color: C.text, fontWeight: '600', textShadowColor: 'rgba(255,255,255,0.6)', textShadowRadius: 14 },
