@@ -10,7 +10,7 @@ export type SessionKind = 'run' | 'lift';
 
 export type Club = {
   id: ClubId;
-  kind: 'Run club' | 'Gym';
+  kind: 'Run Club' | 'Gym';
   name: string;
   short: string;
   tagline: string;
@@ -34,7 +34,7 @@ export type Club = {
 export const clubs: Record<ClubId, Club> = {
   rlc: {
     id: 'rlc',
-    kind: 'Run club',
+    kind: 'Run Club',
     name: 'Running Late Club',
     short: 'RLC',
     tagline: 'Rather late than never',
