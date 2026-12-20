@@ -8,11 +8,9 @@ import { Icon } from '@/components/icon';
 import { nativeDriver } from '@/components/motion';
 import { ClubLoop, hasFootage } from '@/components/club-loop';
 import { type GlowVariant } from '@/components/video-loop';
-import { city, clubList, formatRand, goingLabel, isLive, sessions, TODAY, week, type Club, type Session, type SessionKind } from '@/data/mock';
+import { city, clubList, formatRand, goingLabel, isLive, sessions, TODAY, week, type Club, type Session } from '@/data/mock';
 import { useStore } from '@/store/app-store';
 import { C, curve } from '@/theme';
-
-type Filter = SessionKind | 'all';
 
 /** Week strip shown Sunday-first, like the concept: S M T W T F S. */
 const sundayFirst = [6, 0, 1, 2, 3, 4, 5];
@@ -21,8 +19,8 @@ const glows: GlowVariant[] = ['a', 'b'];
 type Page = { club: Club; session?: Session; sameDay: boolean };
 
 /** A club's session on the chosen day, else its next one later in the week. */
-function pickSession(club: Club, day: number, filter: Filter): Page {
-  const mine = sessions.filter((s) => s.club === club.id && (filter === 'all' || s.kind === filter));
+function pickSession(club: Club, day: number): Page {
+  const mine = sessions.filter((s) => s.club === club.id);
   const onDay = mine.find((s) => s.day === day);
   if (onDay) return { club, session: onDay, sameDay: true };
   const later = mine.find((s) => s.day > day) ?? mine[0];
@@ -51,13 +49,11 @@ export default function Today() {
   const { state } = useStore();
   const scroller = useRef<ScrollViewInstance>(null);
   const [day, setDay] = useState(TODAY);
-  const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(0);
   const [scrollY] = useState(() => new Animated.Value(0));
 
-  const pages = clubList
-    .filter((c) => filter === 'all' || (filter === 'run' ? c.kind === 'Run club' : c.kind === 'Gym'))
-    .map((c) => pickSession(c, day, filter));
+  // Every club, every time: choosing run or gym lives on Explore, so Today only asks "when?".
+  const pages = clubList.map((c) => pickSession(c, day));
   const total = pages.length + 1; // + Your clubs
   const next = pages[page + 1];
   const tabBar = Platform.OS === 'ios' ? insets.bottom + 58 : 16;
@@ -124,21 +120,7 @@ export default function Today() {
 
       {/* ---------- Pinned top ---------- */}
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 14 }]}>
-        {/* Run / Lift / All first: it decides what the week below shows */}
         <View style={styles.topRow}>
-          <View style={styles.filters}>
-            {(['run', 'lift', 'all'] as const).map((f) => {
-              const on = f === filter;
-              return (
-                <Pressable key={f} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => !on && reset(() => setFilter(f))} style={styles.filter} hitSlop={6}>
-                  <Text style={[styles.filterText, on && styles.filterOn]}>{f === 'run' ? 'Run' : f === 'lift' ? 'Lift' : 'All'}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={styles.city}>{city.toUpperCase()}</Text>
-        </View>
-        <View style={styles.weekRow}>
           <View style={styles.days}>
             {sundayFirst.map((d) => {
               const on = d === day;
@@ -150,6 +132,7 @@ export default function Today() {
               );
             })}
           </View>
+          <Text style={styles.city}>{city.toUpperCase()}</Text>
         </View>
       </View>
 
@@ -250,7 +233,7 @@ function ClubPage({ page, index, count, H, day, scrollY, booked, bottom }: { pag
           </Animated.View>
         </View>
         <Animated.Text style={[styles.meta, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
-          {s ? [s.time, s.place, special && formatRand(special.price), goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week for this filter.'}
+          {s ? [s.time, s.place, special && formatRand(special.price), goingLabel(s, booked), booked && 'Booked'].filter(Boolean).join(' · ') : 'Nothing on this week.'}
         </Animated.Text>
         {special?.after ? (
           <Animated.Text style={[styles.metaAfter, { opacity: m.metaOpacity, transform: [{ translateY: m.metaY }] }]}>
@@ -367,22 +350,17 @@ const styles = StyleSheet.create({
 
   // Pinned chrome
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 24 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  weekRow: { marginTop: 12 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   days: { flexDirection: 'row', gap: 18 },
   day: { alignItems: 'center' },
   dayText: { fontSize: 15, color: C.tertiary, fontWeight: '400' },
   dayLine: { height: 2, width: 14, marginTop: 6, backgroundColor: 'transparent', borderRadius: 1 },
-  city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4 },
+  city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4, marginTop: 2 },
   progress: { position: 'absolute', right: 10, gap: 8, alignItems: 'center' },
   tick: { width: 3, height: 26, borderRadius: 2, backgroundColor: C.text },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   nextRow: { paddingHorizontal: 24, paddingBottom: 16, alignSelf: 'flex-start' },
   nextText: { fontSize: 11, fontWeight: '600', color: C.secondary, letterSpacing: 2 },
-  filters: { flexDirection: 'row', gap: 2, marginLeft: -8 },
-  filter: { paddingHorizontal: 8, paddingVertical: 6 },
-  filterText: { fontSize: 16, color: C.tertiary },
-  filterOn: { color: C.text, fontWeight: '600', textShadowColor: 'rgba(255,255,255,0.6)', textShadowRadius: 14 },
 
   // Page
   ghost: { position: 'absolute', left: -12, right: -40, fontSize: 230, lineHeight: 240, fontWeight: '100', color: 'rgba(255,255,255,0.07)', letterSpacing: -14 },
