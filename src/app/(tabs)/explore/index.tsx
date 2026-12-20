@@ -11,7 +11,7 @@ import { nativeDriver } from '@/components/motion';
 import { city, clubList, clubs, formatRand, isLive, mapRegion, todaysEvents, type Club, type ClubId } from '@/data/mock';
 import { distanceKm, formatDistance, useMyLocation } from '@/hooks/use-my-location';
 import { useStore } from '@/store/app-store';
-import { C } from '@/theme';
+import { C, curve } from '@/theme';
 
 type Filter = 'run' | 'lift' | 'all';
 type Coord = { latitude: number; longitude: number };
@@ -142,11 +142,7 @@ export default function Explore() {
       {/* ---------- Top chrome (same rules as M) ---------- */}
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 14 }]}>
         <View style={styles.topRow}>
-          <Text style={styles.brand}>EXPLORE</Text>
-          <Text style={styles.city}>{city.toUpperCase()}</Text>
-        </View>
-        <View style={styles.pillRow}>
-          {/* Run / Lift / All, top left */}
+          {/* Run / Lift / All, top left, same spot as on Today. The tab bar already says Explore. */}
           <View style={styles.filters}>
             {(['run', 'lift', 'all'] as const).map((f) => {
               const on = f === filter;
@@ -167,7 +163,10 @@ export default function Explore() {
               );
             })}
           </View>
-          {/* Clubs near you, top right, above the locate button: the two location controls sit together */}
+          <Text style={styles.city}>{city.toUpperCase()}</Text>
+        </View>
+        <View style={styles.pillRow}>
+          {/* Clubs near you, right, above the locate button: the two location controls sit together */}
           <BlurView intensity={40} tint="dark" style={styles.pill}>
             <Icon name={{ ios: 'location.fill', android: 'near_me' }} size={9} />
             <FadeText style={styles.pillText} text={nearbyLabel(filter, visible.length, liveEvents.length)} />
@@ -192,6 +191,7 @@ export default function Explore() {
               .filter(Boolean)
               .join(' · ')}
             label={`Open ${current.name}`}
+            alt={current.id === 'horizen'}
             onOpen={() => router.push({ pathname: '/explore/[id]', params: { id: current.id } })}
           />
         ) : (
@@ -201,6 +201,7 @@ export default function Explore() {
             name={current.name.replace(/ (Club|Gym)$/, '\n$1')}
             meta={`${current.next} · ${away(current)} away`}
             label={`Open ${current.name}`}
+            alt={current.id === 'horizen'}
             onOpen={() => router.push({ pathname: '/explore/[id]', params: { id: current.id } })}
           />
         )}
@@ -209,7 +210,6 @@ export default function Explore() {
   );
 }
 
-/** Eyebrow, thin uppercase name, next line and the white arrow. Rises in on change. */
 /**
  * The count pill follows the filter: clubs for All, run clubs for Run, gyms for Lift.
  * "Club" stays the word for the whole set, matching "Your clubs" on Today.
@@ -237,7 +237,11 @@ function FadeText({ text, style }: { text: string; style: TextStyle }) {
   return <Animated.Text style={[style, { opacity: o }]}>{shown}</Animated.Text>;
 }
 
-function Spotlight({ eyebrow, name, meta, label, onOpen }: { eyebrow: string; name: string; meta: string; label: string; onOpen: () => void }) {
+/**
+ * The selected club as a card, in the same style as the "Your clubs" cards on Today:
+ * eyebrow, thin uppercase name, next line and the white arrow. Rises in on change.
+ */
+function Spotlight({ eyebrow, name, meta, label, alt, onOpen }: { eyebrow: string; name: string; meta: string; label: string; alt?: boolean; onOpen: () => void }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(t, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
@@ -253,24 +257,23 @@ function Spotlight({ eyebrow, name, meta, label, onOpen }: { eyebrow: string; na
 
   return (
     <Animated.View style={[styles.spot, { opacity: t, transform: [{ translateY }] }]}>
-      <Text style={styles.eyebrow}>{eyebrow}</Text>
-      <View style={styles.spotRow}>
-        <Pressable accessibilityRole="link" onPress={open} style={{ flex: 1 }}>
-          <Text style={styles.name} numberOfLines={2} adjustsFontSizeToFit>
-            {name}
+      <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={open} style={({ pressed }) => [styles.card, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+        <View pointerEvents="none" style={[styles.cardGlow, alt && styles.cardGlowAlt]} />
+        <Text style={styles.cardEyebrow} numberOfLines={1}>
+          {eyebrow}
+        </Text>
+        <Text style={styles.cardName} numberOfLines={2} adjustsFontSizeToFit>
+          {name}
+        </Text>
+        <View style={styles.cardFoot}>
+          <Text style={styles.cardMeta} numberOfLines={3}>
+            {meta}
           </Text>
-        </Pressable>
-        <Animated.View style={{ transform: [{ scale: arrowScale }, { rotate: arrowRotate }] }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            onPress={open}
-            style={({ pressed }) => [styles.arrow, { opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
-            <Icon name={{ ios: 'arrow.right', android: 'arrow_forward' }} size={24} color="#000" weight="semibold" />
-          </Pressable>
-        </Animated.View>
-      </View>
-      <Text style={styles.meta}>{meta}</Text>
+          <Animated.View style={[styles.cardArrow, { transform: [{ scale: arrowScale }, { rotate: arrowRotate }] }]}>
+            <Icon name={{ ios: 'arrow.right', android: 'arrow_forward' }} size={16} color="#000" weight="semibold" />
+          </Animated.View>
+        </View>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -321,14 +324,13 @@ const styles = StyleSheet.create({
   grayscale: { ...fill, backgroundColor: '#000', mixBlendMode: 'saturation' },
   topShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 220, backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0) 100%)' },
   topLight: { position: 'absolute', top: -80, left: -60, right: -60, height: 360, backgroundImage: 'radial-gradient(ellipse farthest-side at 55% 20%, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0) 100%)' },
-  bottomShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0) 100%)' },
+  bottomShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '35%', backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0) 100%)' },
 
   // Top chrome
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 24 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { fontSize: 15, fontWeight: '600', color: C.text, letterSpacing: 2.4 },
   city: { fontSize: 13, color: C.secondary, letterSpacing: 2.4 },
-  pillRow: { marginTop: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pillRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, height: 30, borderRadius: 15, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
   pillText: { fontSize: 11, fontWeight: '500', color: 'rgba(255,255,255,0.85)', letterSpacing: 1.8 },
   locate: { position: 'absolute', right: 24, width: 44, height: 44, borderRadius: 22, overflow: 'hidden' },
@@ -348,12 +350,25 @@ const styles = StyleSheet.create({
 
   // Bottom
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  spot: { paddingHorizontal: 24, paddingBottom: 22 },
-  eyebrow: { fontSize: 16, color: C.secondary, marginBottom: 8 },
-  spotRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  name: { fontSize: 44, lineHeight: 46, fontWeight: '300', color: C.text, letterSpacing: -0.9, textTransform: 'uppercase' },
-  arrow: { width: 72, height: 72, borderRadius: 36, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
-  meta: { fontSize: 16, color: C.secondary, marginTop: 10 },
+  spot: { paddingHorizontal: 24, paddingBottom: 14 },
+  // Same card as "Your clubs" on Today
+  card: { borderRadius: 28, ...curve, overflow: 'hidden', backgroundColor: '#0E0E0E', padding: 22 },
+  cardGlow: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundImage: 'radial-gradient(ellipse farthest-side at 70% 20%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0) 100%)',
+  },
+  cardGlowAlt: {
+    backgroundImage: 'radial-gradient(ellipse farthest-side at 25% 35%, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.06) 45%, rgba(255,255,255,0) 100%)',
+  },
+  cardEyebrow: { fontSize: 15, color: C.secondary },
+  cardName: { marginTop: 26, fontSize: 36, lineHeight: 38, fontWeight: '300', color: C.text, letterSpacing: -0.8, textTransform: 'uppercase' },
+  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 14 },
+  cardMeta: { flex: 1, fontSize: 15, lineHeight: 20, color: C.secondary },
+  cardArrow: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.text, alignItems: 'center', justifyContent: 'center' },
   filters: { flexDirection: 'row', gap: 2, marginLeft: -8 },
   filter: { paddingHorizontal: 8, paddingVertical: 6 },
   filterText: { fontSize: 16, color: C.tertiary },
